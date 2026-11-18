@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cosmic Rush</title>
+    <meta name="description" content="Retro HTML5 space shooter arcade game built with JavaScript canvas">
+    <meta property="og:title" content="Cosmic Rush">
+    <meta property="og:description" content="Retro HTML5 space shooter arcade game built with JavaScript canvas">
+    <link rel="icon" type="image/png" href="images/bueno.png">
+    <link rel="apple-touch-icon" href="images/bueno.png">
+    <link rel="stylesheet" href="css/arcade.css">
+</head>
+<body>
+
+    <div class="arcade-wrapper">
+        <!-- CABINETA ARCADE CON MONITOR CRT -->
+        <div class="arcade-cabinet">
+            <!-- Efecto de líneas de escaneo CRT y Viñeta de peligro para vibración -->
+            <div class="crt-overlay"></div>
+            <div id="dangerVignette" class="danger-vignette"></div>
+
+            <!-- BANNER DE ADVERTENCIA CINEMÁTICA DE JEFE -->
+            <div id="bossWarningBanner" class="boss-warning-overlay hidden">
+                <div class="boss-warning-card">
+                    <span class="boss-warning-icon">⚠️</span>
+                    <h2 class="boss-warning-title">AMENAZA DE JEFE ENTRANDO</h2>
+                    <p class="boss-warning-subtitle">CONVERGENCIA HIPERESPACIAL INMINENTE</p>
+                </div>
+            </div>
+
+            <!-- LIENZO PRINCIPAL DEL JUEGO (16:9 HD NATIVO) -->
+            <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+            <!-- HUD EN TIEMPO REAL (MINIMALISTA Y LIMPIO CON SOPORTE 1P Y 2P) -->
+            <div id="hudOverlay" class="hud-overlay hidden">
+                <div class="hud-top">
+                    <!-- BOTÓN DE TIENDA Y CRÉDITOS (ESQUINA SUPERIOR IZQUIERDA) -->
+                    <div class="hud-shop-anchor">
+                        <button id="btnOpenShop" class="hud-shop-btn" type="button" title="Abrir Tienda Espacial [Atajo B / LB]">
+                            <span class="shop-btn-glow"></span>
+                            <span class="shop-btn-icon">🛒</span>
+                            <div class="shop-btn-texts">
+                                <span class="shop-btn-label">TIENDA (B)</span>
+                                <div class="shop-coin-pill">
+                                    <span class="coin-icon">🪙</span>
+                                    <span id="hudCoinsValue" class="coins-amount">0</span>
+                                </div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Jugador 1 (Alfa / Verde) -->
+                    <div id="hudP1Box" class="hud-player-box p1">
+                        <div class="hud-player-header">
+                            <span class="hud-player-badge" id="hudP1Badge">⚡</span>
+                            <span class="hud-player-name" id="hudP1Name">PILOTO-01</span>
+                        </div>
+                        <div id="hudP1Hearts" class="hud-hearts">❤️ ❤️ ❤️</div>
+                        <div id="hudP1Powerups" class="hud-powerups-bar"></div>
+                    </div>
+
+                    <!-- Puntuación Actual, Récord y Combo -->
+                    <div class="hud-center-stats">
+                        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
+                            <span id="hudModeBadge" class="hud-mode-badge">HISTORIA</span>
+                            <div id="hudWave" class="wave-badge">OLEADA 1</div>
+                        </div>
+                        <span class="stat-label">PUNTOS</span>
+                        <span id="hudScore" class="stat-value">000000</span>
+                        <span class="stat-label" style="font-size: 0.45rem; margin-top: 2px;">RÉCORD: <span id="hudHighScore">000000</span></span>
+                        <div id="hudComboBadge" class="hud-combo-badge hidden">COMBO x2</div>
+                        <div class="hud-quick-buttons">
+                            <button id="btnToggleAspect" class="btn-sound-mini" title="Alternar: 16:9 HD / 600x650 Profesor" style="font-size:0.55rem; padding: 3px 6px; width: auto;">🖥️ 600x650</button>
+                            <button id="btnMuteSound" class="btn-sound-mini" title="Silenciar / Activar Sonido">🔊</button>
+                        </div>
+                    </div>
+
+                    <!-- Jugador 2 (Beta / Rosado) - Visible en Co-op -->
+                    <div id="hudP2Box" class="hud-player-box p2 hidden">
+                        <div class="hud-player-header">
+                            <span class="hud-player-badge" id="hudP2Badge" style="color: #ff007f;">💖</span>
+                            <span class="hud-player-name" id="hudP2Name" style="color: #ff007f;">PILOTO-02</span>
+                        </div>
+                        <div id="hudP2Hearts" class="hud-hearts" style="filter: drop-shadow(0 0 6px #ff007f);">💖 💖 💖</div>
+                        <div id="hudP2Powerups" class="hud-powerups-bar"></div>
+                    </div>
+                </div>
+
+                <!-- BARRA DE VIDA DEL JEFE EN COMBATE -->
+                <div id="bossHealthContainer" class="boss-health-container hidden">
+                    <div class="boss-header">
+                        <span id="bossHealthName" class="boss-name">ACORAZADO CIBERNÉTICO V-1</span>
+                        <span id="bossHealthText">24 / 24 HP</span>
+                    </div>
+                    <div class="boss-health-track">
+                        <div id="bossHealthFill" class="boss-health-fill" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <!-- LISTA DE PERKS ACTIVOS EN MODO INFINITO (INFERIOR IZQUIERDA) -->
+                <div id="hudEndlessPerksRow" class="hud-perks-row hidden"></div>
+            </div>
+
+            <!-- TOAST: CÓDIGO KONAMI Y EASTER EGGS -->
+            <div id="konamiToast" class="konami-toast hidden" style="display: none;">
+                ⭐ ¡CÓDIGO KONAMI ACTIVADO! +30 VIDAS & POTENCIA MÁXIMA ⭐
+            </div>
+
+            <!-- PANTALLA 1: PANTALLA EN NEGRO - PULSA CUALQUIER BOTÓN PARA COMENZAR -->
+            <div id="cinematicIntroScreen" class="cinematic-intro-screen">
+                <div class="intro-start-prompt">
+                    PULSA CUALQUIER BOTÓN PARA COMENZAR
+                </div>
+                <input type="file" id="cinematicBatchInput" multiple accept=".jfif,.jpg,.jpeg,.png,.webp" style="display: none;">
+            </div>
+
+            <!-- PANTALLA 2: CINEMÁTICA LORE DE 10 DIAPOSITIVAS -->
+            <div id="cinematicOverlay" class="cinematic-overlay hidden">
+                <div class="cinematic-stage">
+                    <img id="cinematicSlideA" class="cinematic-slide-layer" src="" alt="Cinemática Cosmic Rush">
+                    <img id="cinematicSlideB" class="cinematic-slide-layer" src="" alt="Cinemática Cosmic Rush">
+                    <div class="cinematic-skip-hint">PULSA CUALQUIER BOTÓN PARA OMITIR</div>
+                </div>
+            </div>
+
+            <!-- PORTADA DEL MENÚ PRINCIPAL (IMAGEN OFICIAL Y BOTONES INTERACTIVOS) -->
+            <div id="mainMenuOverlay" class="main-menu-overlay hidden">
+                <div class="main-menu-stage" id="mainMenuStage">
+                    <img id="mainMenuCover" src="Main_Menu.jfif" alt="Cosmic Rush" class="main-menu-image" onerror="handleMenuImageError(this)">
+                    
+                    <!-- Asistente de carga rápida si el archivo aún no ha sido copiado al servidor -->
+                    <div id="menuImageFallback" class="menu-image-fallback hidden">
+                        <div class="fallback-card">
+                            <span class="fallback-icon">🚀</span>
+                            <h3>PORTADA PRINCIPAL: Main_Menu.jfif</h3>
+                            <p>Haz clic o arrastra aquí tu archivo <strong>Main_Menu.jfif</strong> para visualizarla permanentemente.</p>
+                            <input type="file" id="menuFileInput" accept=".jfif,.jpg,.jpeg,.png" style="display: none;">
+                            <button id="btnSelectMenuImage" class="btn-arcade gold" type="button">📁 SELECCIONAR Main_Menu.jfif</button>
+                        </div>
+                    </div>
+
+                    <!-- CONTROL DE VOLUMEN DE MÚSICA (SUPERIOR IZQUIERDA - SOLO ICONO) -->
+                    <div class="menu-volume-widget">
+                        <button id="btnMenuVolumeToggle" class="menu-volume-icon-btn" aria-label="Configuración de volumen de música" title="Configuración de volumen de la música">
+                            <span id="menuVolumeIcon">🔊</span>
+                        </button>
+                        <div id="menuVolumePopover" class="menu-volume-popover hidden">
+                            <div class="volume-slider-box">
+                                <span class="volume-popover-title">VOLUMEN MÚSICA</span>
+                                <div class="volume-slider-row">
+                                    <span id="volumeMinIcon" class="vol-mini-icon">🔈</span>
+                                    <input type="range" id="menuMusicVolumeSlider" min="0" max="100" value="65" class="arcade-slider">
+                                    <span id="menuVolumeValText" class="vol-val-text">65%</span>
+                                </div>
+                                <button id="btnQuickMuteToggle" class="btn-quick-mute" type="button">SILENCIAR TODO</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BOTÓN PARA ALTERNAR ASPECT RATIO 16:9 / 600x650 PROFESOR EN EL MENÚ -->
+                    <button id="btnMenuAspectToggle" class="menu-aspect-btn" title="Alternar: 16:9 HD / 600x650 Dimensiones Profesor">
+                        🖥️ 16:9 / 600x650
+                    </button>
+
+                    <!-- BOTÓN SUPERIOR DERECHO: 👤 INICIAR SESIÓN / PERFIL DE PILOTO -->
+                    <button id="btnMenuLogin" class="menu-hotspot-btn btn-login" aria-label="Iniciar Sesión" title="Iniciar Sesión / Perfil de Piloto">
+                        <span class="hotspot-highlight"></span>
+                        <span id="menuActivePilotTag" class="menu-active-pilot-tag">⚡ PILOTO-01</span>
+                    </button>
+
+                    <!-- BOTONES DERECHOS: HISTORIA (ACTIVO), INFINITO, RANKING -->
+                    <button id="btnMenuStory" class="menu-hotspot-btn btn-story" aria-label="Historia" title="Modo Historia">
+                        <span class="hotspot-highlight"></span>
+                    </button>
+
+                    <button id="btnMenuEndless" class="menu-hotspot-btn btn-endless" aria-label="Infinito" title="Modo Infinito">
+                        <span class="hotspot-highlight"></span>
+                    </button>
+
+                    <button id="btnMenuRanking" class="menu-hotspot-btn btn-ranking" aria-label="Ranking" title="Salón de la Fama">
+                        <span class="hotspot-highlight"></span>
+                    </button>
+
+                    <!-- BOTÓN INFERIOR IZQUIERDO: INSERTAR CÓDIGO -->
+                    <button id="btnMenuCode" class="menu-hotspot-btn btn-code" aria-label="Insertar Código" title="Insertar Código Secreto">
+                        <span class="hotspot-highlight"></span>
+                    </button>
+                </div>
+            </div>
+
+
+
+            <!-- MODAL: GAME OVER / DEBRIEFING CON REGISTRO Y LOGIN -->
+            <div id="gameOverModal" class="modal-overlay hidden">
+                <div class="arcade-card gameover-card">
+                    <h2 class="game-logo-title gameover-title">MISIÓN FINALIZADA</h2>
+                    
+                    <div id="newRecordBadge" class="wave-badge hidden" style="color: #ffd700; border-color: #ffd700; font-size: 0.65rem;">
+                        ⭐ ¡NUEVO RÉCORD REGISTRADO! ⭐
+                    </div>
+
+                    <!-- Resumen de Estadísticas de la Partida -->
+                    <div class="stats-badge-grid">
+                        <div class="stat-chip">
+                            <span class="stat-chip-label">PUNTOS</span>
+                            <span id="finalScoreText" class="stat-chip-value" style="color: #ffd700;">0 PTS</span>
+                        </div>
+                        <div class="stat-chip">
+                            <span class="stat-chip-label">MODO</span>
+                            <span id="finalModeText" class="stat-chip-value" style="color: #00f0ff;">HISTORIA</span>
+                        </div>
+                        <div class="stat-chip">
+                            <span class="stat-chip-label">OLEADA</span>
+                            <span id="finalWaveText" class="stat-chip-value" style="color: #38bdf8;">1</span>
+                        </div>
+                    </div>
+
+                    <!-- Tarjeta de Registro en el Salón de la Fama -->
+                    <div class="pilot-reg-card">
+                        <span class="pilot-reg-title">REGISTRO DE PILOTO &amp; RÉCORDS</span>
+                        <p class="pilot-reg-desc">Ingresa tu distintivo para guardar tu puntaje en el Salón de la Fama:</p>
+                        
+                        <div style="display: flex; gap: 8px;">
+                            <input type="text" id="inputGameOverPilotName" placeholder="ALIAS DE PILOTO" maxlength="20" class="arcade-input" style="flex: 1.2;">
+                            <input type="text" id="inputGameOverPilotEmail" placeholder="CORREO / ID" maxlength="50" class="arcade-input" style="flex: 1;">
+                        </div>
+
+                        <!-- Selector de Insignia de Piloto -->
+                        <div class="avatar-selector-row" id="gameOverAvatarSelector">
+                            <button type="button" class="avatar-radio-btn selected" data-avatar="valkyrie" title="Valkyrie">⚡</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="phoenix" title="Phoenix">🔥</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="spectre" title="Spectre">🔮</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="titan" title="Titan">🛡️</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="nova" title="Nova">⭐</button>
+                        </div>
+
+                        <button id="btnSaveGlobalScore" class="btn-arcade gold gameover-save-btn" type="button">
+                            <span class="btn-icon">🚀</span>
+                            <span class="btn-text">GUARDAR RÉCORD DE PILOTO</span>
+                        </button>
+
+                        <div id="globalSaveFeedback" class="save-feedback hidden"></div>
+                    </div>
+
+                    <!-- Botones de Acción de Game Over: Icono al lado del texto y alineación perfecta -->
+                    <div class="gameover-actions-row">
+                        <button id="btnRestart" class="btn-arcade primary gameover-action-btn" type="button">
+                            <span class="btn-icon">🔄</span>
+                            <span class="btn-text">REINTENTAR</span>
+                        </button>
+                        <button id="btnGameOverToStageSelect" class="btn-arcade gold gameover-action-btn hidden" type="button">
+                            <span class="btn-icon">🗺️</span>
+                            <span class="btn-text">ETAPAS</span>
+                        </button>
+                        <button id="btnViewRankingFromGameOver" class="btn-arcade gold gameover-action-btn" type="button">
+                            <span class="btn-icon">🏆</span>
+                            <span class="btn-text">RANKING</span>
+                        </button>
+                        <button id="btnBackToMenu" class="btn-arcade secondary gameover-action-btn" type="button">
+                            <span class="btn-icon">⚙️</span>
+                            <span class="btn-text">MENÚ</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL: VICTORIA EN OLEADA Y CAMPAÑA -->
+            <div id="victoryModal" class="modal-overlay hidden">
+                <div class="arcade-card">
+                    <h2 id="victoryTitle" class="game-logo-title" style="color: #39ff14; text-shadow: 0 0 15px #39ff14;">¡JEFE DERROTADO!</h2>
+                    <p id="victorySubtitle" class="subtitle">Sector Galáctico Limpiado</p>
+                    <div style="margin: 10px 0;">
+                        <h3 id="victoryScoreText" class="stat-value" style="font-size: 1.6rem; color: #39ff14;">0 PTS</h3>
+                        <p id="victoryWaveText" style="color: #cbd5e1; font-size: 0.85rem;">Bonus sumado</p>
+                    </div>
+                    <div style="display: flex; gap: 12px; width: 100%; flex-wrap: wrap;">
+                        <button id="btnNextWave" class="btn-arcade gold" style="flex: 1; min-width: 180px;">⚡ SIGUIENTE OLEADA</button>
+                        <button id="btnVictoryToStageSelect" class="btn-arcade gold hidden" style="flex: 1; min-width: 180px;">🗺️ SELECTOR DE ETAPAS</button>
+                        <button id="btnVictoryToMenu" class="btn-arcade secondary hidden" style="flex: 1; min-width: 140px;">⚙️ MENÚ PRINCIPAL</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL: SALÓN DE LA FAMA (RÉCORDS LOCALES) -->
+            <div id="leaderboardModal" class="modal-overlay hidden">
+                <div class="arcade-card" style="max-width: 620px; width: 95%;">
+                    <h2 class="game-logo-title" style="font-size: 1.25rem; color: #ffd700;">SALÓN DE LA FAMA</h2>
+                    <p class="subtitle" style="font-size: 0.65rem; color: #94a3b8; margin-top: -6px; margin-bottom: 6px;">💾 RÉCORDS DE PILOTO GUARDADOS LOCALMENTE</p>
+
+                    <!-- Filtros por Modo de Juego -->
+                    <div class="filter-row">
+                        <button class="filter-pill active" data-filter="all" type="button">TODOS</button>
+                        <button class="filter-pill" data-filter="story" type="button">HISTORIA</button>
+                        <button class="filter-pill" data-filter="endless" type="button">INFINITO</button>
+                    </div>
+
+                    <div class="leaderboard-header-row">
+                        <span>POS</span>
+                        <span>PILOTO</span>
+                        <span style="text-align: right;">PUNTOS</span>
+                        <span style="text-align: right;">OLEADA</span>
+                    </div>
+
+                    <div class="leaderboard-container" style="width: 100%; max-height: 280px; overflow-y: auto;">
+                        <div id="recordsList" style="width: 100%;">
+                            <!-- Inyectado dinámicamente -->
+                        </div>
+                    </div>
+
+                    <button id="btnCloseLeaderboard" class="btn-arcade secondary" style="width: 100%; margin-top: 6px;">
+                        VOLVER AL MENÚ
+                    </button>
+                </div>
+            </div>
+
+            <!-- MODAL: INICIAR SESIÓN / PERFIL DE PILOTO -->
+            <div id="loginModal" class="modal-overlay hidden">
+                <div class="arcade-card" style="max-width: 520px; width: 95%;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                        <h2 class="game-logo-title" style="font-size: 1.25rem; color: #00f0ff; margin: 0;">PERFIL DE PILOTO</h2>
+                        <button id="btnCloseLoginModal" class="btn-sound-mini" style="font-size: 0.9rem;" title="Cerrar">✕</button>
+                    </div>
+                    <p class="subtitle" style="font-size: 0.72rem; color: #94a3b8; margin-top: -6px;">
+                        Inicia sesión o personaliza tu indicativo para el Salón de la Fama
+                    </p>
+
+                    <!-- Tarjeta del Estado Actual del Piloto -->
+                    <div id="pilotProfileCard" class="pilot-profile-card">
+                        <div class="pilot-card-avatar" id="loginAvatarPreview">⚡</div>
+                        <div class="pilot-card-info">
+                            <div class="pilot-card-callsign" id="loginCallsignDisplay">PILOTO-01</div>
+                            <div class="pilot-card-rank" id="loginRankDisplay">RANGO: RECLUTA ESPACIAL</div>
+                            <div class="pilot-card-stats" id="loginStatsDisplay">Mejor Récord: 0 PTS</div>
+                        </div>
+                    </div>
+
+                    <!-- Formulario de Piloto -->
+                    <div style="width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left;">
+                        <div>
+                            <label style="font-family: var(--arcade-font); font-size: 0.62rem; color: #cbd5e1; display: block; margin-bottom: 4px;">
+                                INDICATIVO / NOMBRE DE PILOTO:
+                            </label>
+                            <input type="text" id="inputLoginPilotName" class="arcade-input" placeholder="EJ: VALKYRIE-1, MAVERICK" maxlength="18" style="text-transform: uppercase;">
+                        </div>
+
+                        <div>
+                            <label style="font-family: var(--arcade-font); font-size: 0.62rem; color: #cbd5e1; display: block; margin-bottom: 4px;">
+                                CORREO O ID GALÁCTICO (OPCIONAL):
+                            </label>
+                            <input type="email" id="inputLoginPilotEmail" class="arcade-input" placeholder="piloto@cosmicrush.gal">
+                        </div>
+
+                        <div>
+                            <label style="font-family: var(--arcade-font); font-size: 0.62rem; color: #cbd5e1; display: block; margin-bottom: 6px;">
+                                SELECCIONA TU INSIGNIA / AVATAR:
+                            </label>
+                            <div id="loginAvatarSelector" class="avatar-selector-grid">
+                                <button type="button" class="avatar-card-btn avatar-radio-btn selected" data-avatar="valkyrie" title="Valkyrie">
+                                    <span class="avatar-icon">⚡</span>
+                                    <span class="avatar-name">VALKYRIE</span>
+                                </button>
+                                <button type="button" class="avatar-card-btn avatar-radio-btn" data-avatar="phoenix" title="Phoenix">
+                                    <span class="avatar-icon">🔥</span>
+                                    <span class="avatar-name">PHOENIX</span>
+                                </button>
+                                <button type="button" class="avatar-card-btn avatar-radio-btn" data-avatar="spectre" title="Spectre">
+                                    <span class="avatar-icon">🔮</span>
+                                    <span class="avatar-name">SPECTRE</span>
+                                </button>
+                                <button type="button" class="avatar-card-btn avatar-radio-btn" data-avatar="titan" title="Titan">
+                                    <span class="avatar-icon">🛡️</span>
+                                    <span class="avatar-name">TITAN</span>
+                                </button>
+                                <button type="button" class="avatar-card-btn avatar-radio-btn" data-avatar="nova" title="Nova">
+                                    <span class="avatar-icon">⭐</span>
+                                    <span class="avatar-name">NOVA</span>
+                                </button>
+                                <button type="button" class="avatar-card-btn avatar-radio-btn" data-avatar="ghost" title="Ghost">
+                                    <span class="avatar-icon">🌀</span>
+                                    <span class="avatar-name">GHOST</span>
+                                </button>
+                                <button type="button" class="avatar-card-btn avatar-radio-btn" data-avatar="solaris" title="Solaris">
+                                    <span class="avatar-icon">👑</span>
+                                    <span class="avatar-name">SOLARIS</span>
+                                </button>
+                                <button type="button" class="avatar-card-btn avatar-radio-btn" data-avatar="lotus" title="Lotus">
+                                    <span class="avatar-icon">💖</span>
+                                    <span class="avatar-name">LOTUS</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="loginFeedback" class="code-feedback-text"></div>
+
+                    <div style="display: flex; gap: 10px; width: 100%; margin-top: 4px;">
+                        <button id="btnSavePilotProfile" class="btn-arcade gold" style="flex: 1;">
+                            🚀 GUARDAR / INICIAR SESIÓN
+                        </button>
+                        <button id="btnLogoutPilot" class="btn-arcade secondary" style="flex: 1;">
+                            🔄 CERRAR SESIÓN
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL: TERMINAL DE CÓDIGOS SECRETOS Y EASTER EGGS -->
+            <div id="codeModal" class="modal-overlay hidden">
+                <div class="arcade-card" style="max-width: 520px; width: 95%;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                        <h2 class="game-logo-title" style="font-size: 1.15rem; color: #00f0ff; margin: 0;">TERMINAL DE COMANDOS</h2>
+                        <button id="btnCloseCodeX" class="btn-sound-mini" style="font-size: 0.9rem;" title="Cerrar">✕</button>
+                    </div>
+                    <p class="subtitle" style="font-size: 0.72rem; color: #94a3b8; margin-top: -6px;">
+                        Introduce un comando secreto o activa el legendario Código Konami:
+                    </p>
+                    
+                    <input type="text" id="codeSecretInput" placeholder="ESCRIBE: KONAMI, VIDAS30, MARVIN..." class="arcade-input" maxlength="24" style="text-align: center; font-family: var(--arcade-font); font-size: 0.85rem; text-transform: uppercase;">
+                    
+                    <!-- Atajos de Códigos Populares -->
+                    <div class="quick-cheat-btn-row">
+                        <button type="button" class="cheat-pill-btn" data-code="KONAMI">⭐ CÓDIGO KONAMI (+30 VIDAS)</button>
+                        <button type="button" class="cheat-pill-btn" data-code="ESCUDO">🛡️ ESCUDO MÁXIMO</button>
+                        <button type="button" class="cheat-pill-btn" data-code="MARVIN">👽 JEFE MARVIN</button>
+                        <button type="button" class="cheat-pill-btn" data-code="CUPHEAD">☕ CUPHEAD BOOST</button>
+                    </div>
+
+                    <!-- Mando Virtual Konami (Para móviles y clics rápidos) -->
+                    <div style="margin-top: 4px; font-family: var(--arcade-font); font-size: 0.55rem; color: #cbd5e1;">
+                        TECLADO VIRTUAL RETRO KONAMI:
+                    </div>
+                    <div class="konami-gamepad-grid">
+                        <button type="button" class="gamepad-key-btn" data-key="arrowup">⬆️</button>
+                        <button type="button" class="gamepad-key-btn" data-key="arrowdown">⬇️</button>
+                        <button type="button" class="gamepad-key-btn" data-key="arrowleft">⬅️</button>
+                        <button type="button" class="gamepad-key-btn" data-key="arrowright">➡️</button>
+                        <button type="button" class="gamepad-key-btn" data-key="b" style="color: #ff0055; font-weight: bold;">B</button>
+                        <button type="button" class="gamepad-key-btn" data-key="a" style="color: #00f0ff; font-weight: bold;">A</button>
+                    </div>
+                    <div id="virtualKonamiProgress" style="font-family: var(--arcade-font); font-size: 0.6rem; color: #ffd700; min-height: 16px;"></div>
+
+                    <div id="codeFeedbackText" class="code-feedback-text"></div>
+
+                    <div style="display: flex; gap: 10px; width: 100%;">
+                        <button id="btnSubmitCode" class="btn-arcade gold" style="flex: 1;">⚡ EJECUTAR</button>
+                        <button id="btnCloseCodeModal" class="btn-arcade secondary" style="flex: 1;">VOLVER AL MENÚ</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL: PAUSA -->
+            <div id="pauseOverlay" class="modal-overlay hidden">
+                <div class="arcade-card" style="max-width: 440px;">
+                    <h2 class="game-logo-title" style="margin-bottom: 4px;">PAUSA</h2>
+                    
+                    <!-- Control Deslizante de Volumen de Música -->
+                    <div class="pause-volume-box" style="width: 100%; margin: 8px 0;">
+                        <div class="volume-slider-box" style="background: rgba(10, 16, 36, 0.8); border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 10px; padding: 12px 16px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <span class="volume-popover-title" style="font-size: 0.62rem; color: #00f0ff; letter-spacing: 1.5px;">VOLUMEN MÚSICA</span>
+                                <span id="pauseMusicVolumeValText" class="vol-val-text" style="color: #ffd700; font-size: 0.72rem; font-weight: bold;">65%</span>
+                            </div>
+                            <div class="volume-slider-row" style="display: flex; align-items: center; gap: 10px;">
+                                <span class="vol-mini-icon" style="font-size: 1rem;">🔈</span>
+                                <input type="range" id="pauseMusicVolumeSlider" min="0" max="100" value="65" class="arcade-slider">
+                                <span class="vol-mini-icon" style="font-size: 1rem;">🔊</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Acción: Reanudar y Menú Principal -->
+                    <div style="display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 4px;">
+                        <button id="btnResume" class="btn-arcade primary" style="width: 100%;">
+                            REANUDAR
+                        </button>
+                        <button id="btnPauseToMenu" class="btn-arcade secondary" style="width: 100%;">
+                            VOLVER AL MENÚ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- BOTONES TÁCTILES VIRTUALES (PARA MÓVILES / IPAD / SAFARI) -->
+        <div class="touch-pad">
+            <button id="touchLeft" class="touch-btn">◀</button>
+            <button id="touchFire" class="touch-btn fire">DISPARAR</button>
+            <button id="touchRight" class="touch-btn">▶</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA FIJA DE PREPARACIÓN DE ESCUADRÓN (1P / 2P COOPERATIVO) -->
+    <!-- Ubicada en la raíz del body para ocupar el 100% de la pantalla vertical e independiente de la resolución -->
+    <div id="playerSelectModal" class="modal-overlay squad-fullscreen-overlay hidden">
+        <div class="arcade-card squad-modal-card">
+            <div class="squad-modal-header">
+                <h2 class="game-logo-title squad-main-title">PREPARACIÓN DE ESCUADRÓN</h2>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;">
+                    <div id="squadModeBadge" class="wave-badge squad-mode-pill">MODO: HISTORIA</div>
+                    <button id="btnOpenStageSelectFromSquad" class="btn-sound-mini hidden" type="button" style="font-size: 0.60rem; padding: 4px 10px; width: auto; color: #ffd700; border-color: #ffd700;" title="Elegir Sector Galáctico">🗺️ CAMBIAR ETAPA</button>
+                </div>
+            </div>
+
+            <div class="squad-pilots-grid">
+                <!-- TARJETA JUGADOR 1 (VERDE / ALFA) -->
+                <div class="pilot-squad-card p1-card ready" id="cardPlayer1">
+                    <div class="card-glow-edge"></div>
+                    <div class="card-header-bar">
+                        <span class="player-tag p1-tag">JUGADOR 1</span>
+                        <span class="status-indicator ready" id="statusBadgeP1">¡LISTO!</span>
+                    </div>
+                    
+                    <div class="ship-preview-box">
+                        <img src="images/bueno.png" alt="Nave P1" class="ship-preview-img p1-ship" id="imgPreviewP1">
+                    </div>
+
+                    <div class="pilot-input-group compact">
+                        <label>ALIAS</label>
+                        <input type="text" id="squadP1Name" value="PILOTO-01" maxlength="16" class="arcade-input squad-input">
+                    </div>
+
+                    <div class="pilot-avatar-picker">
+                        <div class="avatar-selector-row mini" id="squadP1Insignias">
+                            <button type="button" class="avatar-radio-btn selected" data-avatar="valkyrie" title="Valkyrie">⚡</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="phoenix" title="Phoenix">🔥</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="spectre" title="Spectre">🔮</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="titan" title="Titan">🛡️</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="nova" title="Nova">⭐</button>
+                        </div>
+                    </div>
+
+                    <!-- SELECTOR DE DISPOSITIVO: JUGADOR 1 -->
+                    <div class="squad-device-selector-row">
+                        <button type="button" class="device-toggle-btn active" id="btnDeviceP1Keyboard" data-device="keyboard">⌨️ TECLADO</button>
+                        <button type="button" class="device-toggle-btn" id="btnDeviceP1Gamepad" data-device="gamepad">🎮 MANDO XBOX</button>
+                    </div>
+
+                    <!-- CONTROLES TECLADO: JUGADOR 1 -->
+                    <div class="pixel-controls-container" id="p1ControlsKeyboard">
+                        <!-- Panel de Movimiento -->
+                        <div class="pixel-control-panel p1-panel">
+                            <div class="pixel-panel-header">
+                                <span class="pixel-tag p1-tag-color">🕹️ MOVIMIENTO</span>
+                            </div>
+                            <div class="pixel-keys-cluster">
+                                <div class="pixel-key-row single">
+                                    <span class="pixel-keycap p1-key">W</span>
+                                </div>
+                                <div class="pixel-key-row">
+                                    <span class="pixel-keycap p1-key">A</span>
+                                    <span class="pixel-keycap p1-key">S</span>
+                                    <span class="pixel-keycap p1-key">D</span>
+                                </div>
+                            </div>
+                            <span class="pixel-control-label">TECLAS DIRECCIONALES</span>
+                        </div>
+
+                        <!-- Panel de Disparo & Auto-Apuntado -->
+                        <div class="pixel-control-panel p1-panel">
+                            <div class="pixel-panel-header">
+                                <span class="pixel-tag p1-tag-color">⚡ DISPARO & MIRA</span>
+                            </div>
+                            <div class="pixel-fire-cluster">
+                                <span class="pixel-keycap fire p1-fire">TECLA [ F ]</span>
+                            </div>
+                            <div class="pixel-feature-badge p1-badge">
+                                <span class="badge-icon">🎯</span> AUTO-APUNTADO ACTIVO
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CONTROLES MANDO XBOX: JUGADOR 1 -->
+                    <div class="pixel-controls-container hidden" id="p1ControlsGamepad">
+                        <div class="pixel-control-panel p1-panel">
+                            <div class="pixel-panel-header">
+                                <span class="pixel-tag p1-tag-color">🕹️ MOVIMIENTO & MIRA</span>
+                            </div>
+                            <div style="display: flex; gap: 6px; margin: 2px 0;">
+                                <div class="xbox-stick-badge">🕹️ STICK IZQ: MOVER</div>
+                                <div class="xbox-stick-badge" style="border-color: #00f0ff; color: #00f0ff;">🎯 STICK DER: 360°</div>
+                            </div>
+                            <span class="pixel-control-label">TWIN-STICK ANALÓGICO COMPLETO</span>
+                        </div>
+
+                        <div class="pixel-control-panel p1-panel">
+                            <div class="pixel-panel-header">
+                                <span class="pixel-tag p1-tag-color">⚡ DISPARO & ACCIONES</span>
+                            </div>
+                            <div class="pixel-fire-cluster" style="gap: 8px;">
+                                <span class="xbox-btn-cap rt-trigger">GATILLO [ RT ]</span>
+                                <span class="pixel-or">O</span>
+                                <span class="xbox-btn-cap green-a">BOTÓN [ A ]</span>
+                            </div>
+                            <div class="pixel-feature-badge p1-badge">
+                                <span class="badge-icon">🎮</span> MANDO XBOX VINCULADO
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn-toggle-ready p1-btn ready" id="btnToggleP1Ready">
+                        <span id="btnTextP1Ready">✓ LISTO [F]</span>
+                    </button>
+                </div>
+
+                <!-- TARJETA JUGADOR 2 (ROSADO / BETA) -->
+                <div class="pilot-squad-card p2-card waiting" id="cardPlayer2">
+                    <div class="card-glow-edge"></div>
+                    <div class="card-header-bar">
+                        <span class="player-tag p2-tag">JUGADOR 2</span>
+                        <span class="status-indicator waiting" id="statusBadgeP2">ESPERANDO</span>
+                    </div>
+                    
+                    <div class="ship-preview-box">
+                        <canvas id="canvasPreviewP2" width="50" height="58" class="ship-preview-canvas"></canvas>
+                    </div>
+
+                    <div class="pilot-input-group compact">
+                        <label>ALIAS</label>
+                        <input type="text" id="squadP2Name" value="PILOTO-02" maxlength="16" class="arcade-input squad-input">
+                    </div>
+
+                    <div class="pilot-avatar-picker">
+                        <div class="avatar-selector-row mini" id="squadP2Insignias">
+                            <button type="button" class="avatar-radio-btn selected" data-avatar="lotus" title="Lotus">💖</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="sakura" title="Sakura">🌸</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="crystal" title="Crystal">💎</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="starlight" title="Starlight">🌟</button>
+                            <button type="button" class="avatar-radio-btn" data-avatar="valkyrie" title="Pulse">⚡</button>
+                        </div>
+                    </div>
+
+                    <!-- SELECTOR DE DISPOSITIVO: JUGADOR 2 -->
+                    <div class="squad-device-selector-row">
+                        <button type="button" class="device-toggle-btn active" id="btnDeviceP2Keyboard" data-device="keyboard">⌨️ TECLADO / RATÓN</button>
+                        <button type="button" class="device-toggle-btn" id="btnDeviceP2Gamepad" data-device="gamepad">🎮 MANDO XBOX</button>
+                    </div>
+
+                    <!-- CONTROLES TECLADO: JUGADOR 2 -->
+                    <div class="pixel-controls-container" id="p2ControlsKeyboard">
+                        <div id="p2KeyboardDynamicContent">
+                            <!-- Panel de Movimiento con Flechas o WASD -->
+                            <div class="pixel-control-panel p2-panel">
+                                <div class="pixel-panel-header">
+                                    <span class="pixel-tag p2-tag-color">🕹️ MOVIMIENTO</span>
+                                </div>
+                                <div class="pixel-keys-cluster" id="p2KeysCluster">
+                                    <div class="pixel-key-row single">
+                                        <span class="pixel-keycap p2-key" id="p2KeyUp">▲</span>
+                                    </div>
+                                    <div class="pixel-key-row">
+                                        <span class="pixel-keycap p2-key" id="p2KeyLeft">◀</span>
+                                        <span class="pixel-keycap p2-key" id="p2KeyDown">▼</span>
+                                        <span class="pixel-keycap p2-key" id="p2KeyRight">▶</span>
+                                    </div>
+                                </div>
+                                <span class="pixel-control-label" id="p2MoveLabel">FLECHAS DIRECCIONALES</span>
+                            </div>
+
+                            <!-- Panel de Disparo & Mira -->
+                            <div class="pixel-control-panel p2-panel">
+                                <div class="pixel-panel-header">
+                                    <span class="pixel-tag p2-tag-color">💥 DISPARO & MIRA</span>
+                                </div>
+                                <div class="pixel-fire-cluster" id="p2FireCluster">
+                                    <span class="pixel-keycap fire p2-fire" id="p2FireKey">ESPACIO</span>
+                                </div>
+                                <div class="pixel-feature-badge p2-badge" id="p2FeatureBadge">
+                                    <span class="badge-icon">⚡</span> DISPARO DIRECTO
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CONTROLES MANDO XBOX: JUGADOR 2 -->
+                    <div class="pixel-controls-container hidden" id="p2ControlsGamepad">
+                        <div class="pixel-control-panel p2-panel">
+                            <div class="pixel-panel-header">
+                                <span class="pixel-tag p2-tag-color">🕹️ MOVIMIENTO & MIRA</span>
+                            </div>
+                            <div style="display: flex; gap: 6px; margin: 2px 0;">
+                                <div class="xbox-stick-badge" style="border-color: #ff007f; color: #ff007f;">🕹️ STICK IZQ: MOVER</div>
+                                <div class="xbox-stick-badge" style="border-color: #ff3399; color: #ff3399;">🎯 STICK DER: 360°</div>
+                            </div>
+                            <span class="pixel-control-label">TWIN-STICK ANALÓGICO P2</span>
+                        </div>
+
+                        <div class="pixel-control-panel p2-panel">
+                            <div class="pixel-panel-header">
+                                <span class="pixel-tag p2-tag-color">💥 DISPARO & ACCIONES</span>
+                            </div>
+                            <div class="pixel-fire-cluster" style="gap: 8px;">
+                                <span class="xbox-btn-cap rt-trigger">GATILLO [ RT ]</span>
+                                <span class="pixel-or">O</span>
+                                <span class="xbox-btn-cap green-a">BOTÓN [ A ]</span>
+                            </div>
+                            <div class="pixel-feature-badge p2-badge">
+                                <span class="badge-icon">🎮</span> MANDO XBOX ASIGNADO A P2
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn-toggle-ready p2-btn" id="btnToggleP2Ready">
+                        <span id="btnTextP2Ready">+ UNIRSE [ESPACIO]</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- BANNER DE ESTADO MANDO XBOX -->
+            <div id="gamepadStatusBanner" class="gamepad-status-bar disconnected">
+                <span class="gamepad-status-icon">🎮</span>
+                <span id="gamepadStatusText" class="gamepad-status-text">ESPERANDO CONEXIÓN DE MANDO XBOX (BLUETOOTH / USB)...</span>
+            </div>
+
+            <div class="squad-footer-actions">
+                <button id="btnLaunchSquadMission" class="btn-arcade gold launch-btn" type="button">
+                    🚀 INICIAR MISIÓN (1 JUGADOR)
+                </button>
+                <button id="btnCancelSquadSelect" class="btn-arcade secondary" type="button">
+                    ✕ MENÚ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SUBMENÚ OVERLAY: SELECTOR DE ETAPAS DEL MODO HISTORIA -->
+    <!-- ========================================== -->
+    <div id="stageSelectModal" class="modal-overlay arcade-modal-backdrop hidden">
+        <div class="arcade-modal-card stage-select-dialog">
+            <div class="stage-select-header">
+                <span class="pixel-tag gold-tag">🗺️ CAMPAÑA GALÁCTICA</span>
+                <h2 class="stage-select-title">SELECTOR DE ETAPAS</h2>
+                <p class="stage-select-subtitle">Supera cada sector para desbloquear el siguiente · Cada etapa cuenta con 3 oleadas y un jefe único</p>
+                <div class="stage-unlocked-progress">
+                    <span id="stageProgressLabel">PROGRESO: 1 / 7 SECTORES DESPEJADOS</span>
+                </div>
+            </div>
+
+            <!-- CUADRÍCULA DE LAS 7 ETAPAS CON SUS 7 JEFES ÚNICOS -->
+            <div class="stage-cards-grid" id="stageCardsGrid">
+                <!-- Renderizado dinámico en game.js -->
+            </div>
+
+            <div class="stage-footer-actions">
+                <button id="btnLaunchSelectedStage" class="btn-arcade gold launch-stage-btn" type="button" disabled>
+                    ⚡ DESPLEGAR EN SECTOR [A / ENTER]
+                </button>
+                <button id="btnBackFromStageSelect" class="btn-arcade secondary" type="button">
+                    ✕ VOLVER AL ESCUADRÓN [B / ESC]
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL OVERLAY: CONSOLA DE TIENDA Y MEJORAS DE COMBATE (IN-GAME) -->
+    <!-- ========================================== -->
+    <div id="shopModal" class="modal-overlay arcade-modal-backdrop hidden">
+        <div class="arcade-modal-card shop-dialog">
+            <div class="shop-modal-header">
+                <div class="shop-header-top">
+                    <span class="pixel-tag cyan-tag">🛒 SUMINISTROS DE COMBATE</span>
+                    <div class="shop-wallet-badge">
+                        <span class="coin-icon">🪙</span>
+                        <span id="shopCoinsDisplay" class="shop-coins-val">0</span>
+                        <span class="wallet-currency-label">CRÉDITOS</span>
+                    </div>
+                </div>
+                <h2 class="shop-title">TIENDA ESPACIAL DE MEJORAS</h2>
+                <p class="shop-subtitle" id="shopSubtitleText">⚡ Las mejoras adquiridas potencian a ambos pilotos durante la etapa actual (se reinician al cambiar de etapa)</p>
+            </div>
+
+            <div class="shop-upgrades-list" id="shopUpgradesList">
+                <!-- 1. DAÑO -->
+                <div class="shop-item-card" data-upgrade="damage">
+                    <div class="shop-item-icon-box">💥</div>
+                    <div class="shop-item-info">
+                        <div class="shop-item-header">
+                            <h3 class="shop-item-name">POTENCIA DE CAÑÓN</h3>
+                            <span class="shop-item-level" id="shopLevel_damage">NIVEL 0 / 5</span>
+                        </div>
+                        <p class="shop-item-desc">Aumenta el daño por impacto de cada disparo láser (+35% por nivel acumulativo).</p>
+                        <div class="upgrade-meter">
+                            <div class="upgrade-meter-fill" id="shopMeter_damage" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="shop-item-action">
+                        <button class="btn-arcade gold btn-buy-upgrade" id="btnBuy_damage" type="button" data-upgrade="damage">
+                            COMPRAR [ 🪙 60 ]
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. CADENCIA -->
+                <div class="shop-item-card" data-upgrade="fireRate">
+                    <div class="shop-item-icon-box">⚡</div>
+                    <div class="shop-item-info">
+                        <div class="shop-item-header">
+                            <h3 class="shop-item-name">SOBREACELERADOR DE DISPARO</h3>
+                            <span class="shop-item-level" id="shopLevel_fireRate">NIVEL 0 / 5</span>
+                        </div>
+                        <p class="shop-item-desc">Reduce el enfriamiento entre disparos permitiendo ráfagas más continuas.</p>
+                        <div class="upgrade-meter">
+                            <div class="upgrade-meter-fill" id="shopMeter_fireRate" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="shop-item-action">
+                        <button class="btn-arcade gold btn-buy-upgrade" id="btnBuy_fireRate" type="button" data-upgrade="fireRate">
+                            COMPRAR [ 🪙 50 ]
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. VELOCIDAD -->
+                <div class="shop-item-card" data-upgrade="speed">
+                    <div class="shop-item-icon-box">🚀</div>
+                    <div class="shop-item-info">
+                        <div class="shop-item-header">
+                            <h3 class="shop-item-name">PROPULSORES IÓNICOS</h3>
+                            <span class="shop-item-level" id="shopLevel_speed">NIVEL 0 / 5</span>
+                        </div>
+                        <p class="shop-item-desc">Incrementa la velocidad de desplazamiento omnidireccional y evasión táctica.</p>
+                        <div class="upgrade-meter">
+                            <div class="upgrade-meter-fill" id="shopMeter_speed" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="shop-item-action">
+                        <button class="btn-arcade gold btn-buy-upgrade" id="btnBuy_speed" type="button" data-upgrade="speed">
+                            COMPRAR [ 🪙 40 ]
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. MAGNETISMO -->
+                <div class="shop-item-card" data-upgrade="magnet">
+                    <div class="shop-item-icon-box">🧲</div>
+                    <div class="shop-item-info">
+                        <div class="shop-item-header">
+                            <h3 class="shop-item-name">IMÁN GRAVITACIONAL</h3>
+                            <span class="shop-item-level" id="shopLevel_magnet">NIVEL 0 / 3</span>
+                        </div>
+                        <p class="shop-item-desc">Expande drásticamente el radio de atracción magnética para recoger monedas.</p>
+                        <div class="upgrade-meter">
+                            <div class="upgrade-meter-fill" id="shopMeter_magnet" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="shop-item-action">
+                        <button class="btn-arcade gold btn-buy-upgrade" id="btnBuy_magnet" type="button" data-upgrade="magnet">
+                            COMPRAR [ 🪙 50 ]
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5. REPARACIÓN & ESCUDO -->
+                <div class="shop-item-card" data-upgrade="repair">
+                    <div class="shop-item-icon-box">🛡️</div>
+                    <div class="shop-item-info">
+                        <div class="shop-item-header">
+                            <h3 class="shop-item-name">NANOBOTS & ESCUDO CINÉTICO</h3>
+                            <span class="shop-item-level" id="shopLevel_repair">SUMINISTRO TÁCTICO</span>
+                        </div>
+                        <p class="shop-item-desc">Restaura 1 Corazón de vida a cada piloto y despliega un escudo deflector temporal.</p>
+                        <div class="upgrade-meter">
+                            <div class="upgrade-meter-fill" id="shopMeter_repair" style="width: 100%; background: #39ff14;"></div>
+                        </div>
+                    </div>
+                    <div class="shop-item-action">
+                        <button class="btn-arcade gold btn-buy-upgrade" id="btnBuy_repair" type="button" data-upgrade="repair">
+                            COMPRAR [ 🪙 80 ]
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="shop-footer-actions">
+                <button id="btnCloseShop" class="btn-arcade secondary" type="button">
+                    ✕ CERRAR Y REANUDAR [ESC / B]
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL OVERLAY: PERK DRAFTING (MODO INFINITO - CADA 5 OLEADAS) -->
+    <!-- ========================================== -->
+    <div id="perkDraftModal" class="modal-overlay arcade-modal-backdrop hidden">
+        <div class="arcade-modal-card perk-draft-dialog">
+            <div class="perk-draft-header">
+                <span class="pixel-tag gold-tag">♾️ MODO INFINITO · REFUERZO DE COMBATE</span>
+                <h2 id="perkDraftTitle" class="perk-draft-title">¡MEJORA TÁCTICA DE OLEADA!</h2>
+                <p id="perkDraftSubtitle" class="perk-draft-subtitle">Elige 1 Perk especial para potenciar a tus pilotos durante el resto de la partida cósmica</p>
+            </div>
+
+            <!-- 3 CARTAS ALEATORIAS -->
+            <div class="perk-cards-grid" id="perkCardsContainer">
+                <!-- Inyectadas dinámicamente -->
+            </div>
+
+            <div class="shop-footer-actions" style="margin-top: 6px;">
+                <span style="font-family: var(--arcade-font); font-size: 0.52rem; color: #94a3b8; letter-spacing: 0.6px;">
+                    🎮 NAVEGACIÓN: [FLECHAS / STICK IZQ] · SELECCIONAR: [ENTER / BOTÓN A / CLIC]
+                </span>
+            </div>
+        </div>
+    </div>
+    <script>
+        function handleMenuImageError(img) {
+            try {
+                const cached = localStorage.getItem('cosmic_rush_menu_img');
+                if (cached) {
+                    img.src = cached;
+                    return;
+                }
+            } catch (_) {}
+
+            if (img.src.indexOf('images/') === -1) {
+                img.src = 'images/Main_Menu.jfif';
+                return;
+            }
+
+            const fallback = document.getElementById('menuImageFallback');
+            if (fallback) fallback.classList.remove('hidden');
+        }
+    </script>
+
+    <!-- SCRIPTS MODULARES -->
+    <script src="js/audio.js"></script>
+    <script src="js/particles.js"></script>
+    <script src="js/shake.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/gamepad.js"></script>
+    <script src="js/entities.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>

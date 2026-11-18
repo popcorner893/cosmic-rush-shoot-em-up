@@ -1,0 +1,11 @@
+{
+  "name": "cosmic-rush-shoot-em-up",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "lint": "node --check server.js js/audio.js js/entities.js js/gamepad.js js/game.js js/particles.js js/shake.js js/storage.js"
+  }
+}

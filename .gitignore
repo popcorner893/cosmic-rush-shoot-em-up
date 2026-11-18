@@ -1,0 +1,9 @@
+node_modules/
+.aistudio/
+data/
+.env
+.env.local
+*.local
+*.log
+.DS_Store
+Thumbs.db
