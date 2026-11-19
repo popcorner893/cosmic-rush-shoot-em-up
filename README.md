@@ -26,7 +26,7 @@ Fascinada por los colores y la vida de su nuevo hogar, M-3DUSA absorbió la ener
 
 ### Jugador 1 (Teclado y Ratón)
 *   **Movimiento:** `W` `A` `S` `D`
-*   **Apuntar:** Cursor del Ratón
+*   **Apuntar:** Cursor del Ratón 
 *   **Disparar:** Clic Izquierdo / Mantener pulsado
 
 ### Jugador 1 / Jugador 2 (Mando / Gamepad)
